@@ -1,0 +1,6 @@
+{
+  "name": "Pointage",
+  "description": "Application de pointage quotidien des employés, calcul des salaires, suivi des avances en dinars et sauvegarde JSON.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
