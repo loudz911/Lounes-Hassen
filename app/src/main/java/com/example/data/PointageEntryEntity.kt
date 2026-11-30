@@ -12,4 +12,5 @@ data class PointageEntryEntity(
   val day: Int,
   val code: String?,
   val advance: Int?,
+  val note: String? = null,
 )

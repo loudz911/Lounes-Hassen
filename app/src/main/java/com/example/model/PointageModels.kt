@@ -7,6 +7,7 @@ data class DayRecord(
   val isToday: Boolean,
   val code: AttendanceCode? = null,
   val advance: Int? = null,
+  val note: String? = null,
 )
 
 data class EmployeeTotals(

@@ -77,7 +77,8 @@ class PointageAiService {
           empEntries.joinToString("; ") { e ->
             val codePart = AttendanceCode.fromString(e.code)?.code ?: "-"
             val advPart = if ((e.advance ?: 0) > 0) " avance ${e.advance} DA" else ""
-            "J${e.day}:$codePart$advPart"
+            val notePart = e.note?.trim()?.takeIf { it.isNotEmpty() }?.let { " (note: $it)" } ?: ""
+            "J${e.day}:$codePart$advPart$notePart"
           }
         sb.appendLine("- ${emp.name} : $details")
       }

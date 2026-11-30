@@ -187,13 +187,18 @@ fun PointageScreen(
                 items = uiState.dayRecords,
                 key = { "${uiState.monthYear.key}_${uiState.selectedEmployee.id}_${it.day}" },
               ) { record ->
+                val panelKind =
+                  if (uiState.openDayPanel?.day == record.day) uiState.openDayPanel.kind else null
                 DayRowItem(
                   record = record,
-                  isAdvancePanelOpen = uiState.openAdvanceDay == record.day,
+                  openPanelKind = panelKind,
                   onToggleCode = { code -> viewModel.toggleCode(record.day, code) },
                   onToggleAdvancePanel = { viewModel.toggleAdvancePanel(record.day) },
                   onSaveAdvance = { raw -> viewModel.saveAdvance(record.day, raw) },
                   onClearAdvance = { viewModel.clearAdvance(record.day) },
+                  onToggleNotePanel = { viewModel.toggleNotePanel(record.day) },
+                  onSaveNote = { raw -> viewModel.saveNote(record.day, raw) },
+                  onClearNote = { viewModel.clearNote(record.day) },
                 )
               }
 

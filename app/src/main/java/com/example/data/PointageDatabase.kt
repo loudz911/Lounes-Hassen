@@ -10,7 +10,7 @@ import com.example.model.DEFAULT_EMPLOYEES
 
 @Database(
   entities = [PointageEntryEntity::class, EmployeeEntity::class],
-  version = 2,
+  version = 3,
   exportSchema = false,
 )
 abstract class PointageDatabase : RoomDatabase() {
@@ -38,6 +38,13 @@ abstract class PointageDatabase : RoomDatabase() {
         }
       }
 
+    private val MIGRATION_2_3 =
+      object : Migration(2, 3) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+          db.execSQL("ALTER TABLE `pointage_entries` ADD COLUMN `note` TEXT")
+        }
+      }
+
     private fun seedDefaultEmployees(db: SupportSQLiteDatabase) {
       DEFAULT_EMPLOYEES.forEachIndexed { index, emp ->
         db.execSQL(
@@ -54,7 +61,7 @@ abstract class PointageDatabase : RoomDatabase() {
           PointageDatabase::class.java,
           "pointage.db",
         )
-          .addMigrations(MIGRATION_1_2)
+          .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
           .addCallback(
             object : Callback() {
               override fun onCreate(db: SupportSQLiteDatabase) {

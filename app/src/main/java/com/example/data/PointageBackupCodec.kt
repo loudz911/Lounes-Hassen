@@ -49,7 +49,10 @@ object PointageBackupCodec {
       for (empId in empIdsForMonth) {
         val empObj = JSONObject()
         monthEntries
-          .filter { it.employeeId == empId && (it.code != null || (it.advance ?: 0) > 0) }
+          .filter {
+            it.employeeId == empId &&
+              (it.code != null || (it.advance ?: 0) > 0 || !it.note.isNullOrBlank())
+          }
           .sortedBy { it.day }
           .forEach { entry ->
             val dayObj = JSONObject()
@@ -59,6 +62,10 @@ object PointageBackupCodec {
             val adv = entry.advance
             if (adv != null && adv > 0) {
               dayObj.put("v", adv)
+            }
+            val cleanNote = entry.note?.trim()
+            if (!cleanNote.isNullOrEmpty()) {
+              dayObj.put("n", cleanNote)
             }
             if (dayObj.length() > 0) {
               empObj.put(entry.day.toString(), dayObj)
@@ -150,8 +157,14 @@ object PointageBackupCodec {
             } else {
               null
             }
+          val note =
+            if (entryObj.has("n") && !entryObj.isNull("n")) {
+              entryObj.optString("n", "").trim().takeIf { it.isNotEmpty() }
+            } else {
+              null
+            }
 
-          if (code != null || advance != null) {
+          if (code != null || advance != null || note != null) {
             parsedEntries +=
               PointageEntryEntity(
                 monthKey = mKey,
@@ -159,6 +172,7 @@ object PointageBackupCodec {
                 day = day,
                 code = code,
                 advance = advance,
+                note = note,
               )
           }
         }

@@ -118,9 +118,11 @@ class PointageRepository(
     day: Int,
     code: AttendanceCode?,
     advance: Int?,
+    note: String?,
   ) {
     val cleanAdvance = advance?.takeIf { it > 0 }
-    if (code == null && cleanAdvance == null) {
+    val cleanNote = note?.trim()?.takeIf { it.isNotEmpty() }
+    if (code == null && cleanAdvance == null && cleanNote == null) {
       dao.deleteEntry(monthKey, employeeId, day)
     } else {
       dao.upsertEntry(
@@ -130,6 +132,7 @@ class PointageRepository(
           day = day,
           code = code?.code,
           advance = cleanAdvance,
+          note = cleanNote,
         )
       )
     }

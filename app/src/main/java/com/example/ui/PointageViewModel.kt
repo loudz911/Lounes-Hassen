@@ -39,6 +39,16 @@ import kotlinx.coroutines.withTimeout
 
 private const val TAG = "PointageViewModel"
 
+enum class DayPanelKind {
+  ADVANCE,
+  NOTE,
+}
+
+data class DayPanelState(
+  val day: Int,
+  val kind: DayPanelKind,
+)
+
 sealed interface AiAssistantState {
   data object Idle : AiAssistantState
   data object Loading : AiAssistantState
@@ -56,7 +66,7 @@ sealed interface PointageUiState {
     val employees: List<Employee>,
     val totalsByEmployee: Map<String, EmployeeTotals>,
     val dayRecords: List<DayRecord>,
-    val openAdvanceDay: Int?,
+    val openDayPanel: DayPanelState?,
     val saveStatus: SaveStatus,
     val themeMode: ThemeMode,
   ) : PointageUiState {
@@ -79,7 +89,7 @@ class PointageViewModel(
   private val aiService: PointageAiService = PointageAiService(),
 ) : AndroidViewModel(application) {
 
-  private val openAdvanceDay = MutableStateFlow<Int?>(null)
+  private val openDayPanel = MutableStateFlow<DayPanelState?>(null)
   private val saveStatus = MutableStateFlow(SaveStatus.IDLE)
   private val latestEntries = MutableStateFlow<List<PointageEntryEntity>>(emptyList())
 
@@ -109,7 +119,7 @@ class PointageViewModel(
         repository.themeMode,
         repository.employees,
         monthEntriesFlow,
-        openAdvanceDay,
+        openDayPanel,
         saveStatus,
       ) { values ->
         val monthKey = values[0] as String
@@ -119,7 +129,7 @@ class PointageViewModel(
         val employees = values[3] as List<Employee>
         @Suppress("UNCHECKED_CAST")
         val entries = values[4] as List<PointageEntryEntity>
-        val openDay = values[5] as Int?
+        val panel = values[5] as DayPanelState?
         val status = values[6] as SaveStatus
 
         latestEntries.value = entries
@@ -129,7 +139,7 @@ class PointageViewModel(
           selectedEmployeeId = empId,
           employees = employees.ifEmpty { DEFAULT_EMPLOYEES },
           entries = entries,
-          openAdvanceDay = openDay,
+          openDayPanel = panel,
           saveStatus = status,
           themeMode = theme,
         )
@@ -143,7 +153,7 @@ class PointageViewModel(
   fun shiftMonth(delta: Int) {
     val current = (uiState.value as? PointageUiState.Ready)?.monthYear ?: MonthYear.current()
     val next = current.plusMonths(delta)
-    openAdvanceDay.value = null
+    openDayPanel.value = null
     saveStatus.value = SaveStatus.IDLE
     aiJob?.cancel()
     _aiState.value = AiAssistantState.Idle
@@ -153,7 +163,7 @@ class PointageViewModel(
   }
 
   fun selectEmployee(employeeId: String) {
-    openAdvanceDay.value = null
+    openDayPanel.value = null
     viewModelScope.launch {
       repository.setSelectedEmployee(employeeId)
     }
@@ -185,6 +195,7 @@ class PointageViewModel(
           day = day,
           code = newCode,
           advance = currentRecord.advance,
+          note = currentRecord.note,
         )
       }.onSuccess {
         saveStatus.value = SaveStatus.SAVED
@@ -195,7 +206,17 @@ class PointageViewModel(
   }
 
   fun toggleAdvancePanel(day: Int) {
-    openAdvanceDay.value = if (openAdvanceDay.value == day) null else day
+    val current = openDayPanel.value
+    openDayPanel.value =
+      if (current?.day == day && current.kind == DayPanelKind.ADVANCE) null
+      else DayPanelState(day = day, kind = DayPanelKind.ADVANCE)
+  }
+
+  fun toggleNotePanel(day: Int) {
+    val current = openDayPanel.value
+    openDayPanel.value =
+      if (current?.day == day && current.kind == DayPanelKind.NOTE) null
+      else DayPanelState(day = day, kind = DayPanelKind.NOTE)
   }
 
   fun saveAdvance(day: Int, rawInput: String) {
@@ -204,7 +225,7 @@ class PointageViewModel(
     val digits = rawInput.filter { it.isDigit() }
     val parsed = digits.toIntOrNull()?.takeIf { it > 0 }
 
-    openAdvanceDay.value = null
+    openDayPanel.value = null
     viewModelScope.launch {
       runCatching {
         repository.saveEntry(
@@ -213,6 +234,7 @@ class PointageViewModel(
           day = day,
           code = currentRecord.code,
           advance = parsed,
+          note = currentRecord.note,
         )
       }.onSuccess {
         saveStatus.value = SaveStatus.SAVED
@@ -224,6 +246,34 @@ class PointageViewModel(
 
   fun clearAdvance(day: Int) {
     saveAdvance(day, "")
+  }
+
+  fun saveNote(day: Int, rawNote: String) {
+    val state = uiState.value as? PointageUiState.Ready ?: return
+    val currentRecord = state.dayRecords.firstOrNull { it.day == day } ?: return
+    val cleanNote = rawNote.trim().takeIf { it.isNotEmpty() }
+
+    openDayPanel.value = null
+    viewModelScope.launch {
+      runCatching {
+        repository.saveEntry(
+          monthKey = state.monthYear.key,
+          employeeId = state.selectedEmployee.id,
+          day = day,
+          code = currentRecord.code,
+          advance = currentRecord.advance,
+          note = cleanNote,
+        )
+      }.onSuccess {
+        saveStatus.value = SaveStatus.SAVED
+      }.onFailure {
+        saveStatus.value = SaveStatus.ERROR
+      }
+    }
+  }
+
+  fun clearNote(day: Int) {
+    saveNote(day, "")
   }
 
   fun askAi(question: String) {
@@ -350,7 +400,7 @@ class PointageViewModel(
       runCatching {
         repository.importBackupJson(rawJson)
       }.onSuccess {
-        openAdvanceDay.value = null
+        openDayPanel.value = null
         saveStatus.value = SaveStatus.SAVED
         aiJob?.cancel()
         _aiState.value = AiAssistantState.Idle
@@ -366,7 +416,7 @@ class PointageViewModel(
     selectedEmployeeId: String,
     employees: List<Employee>,
     entries: List<PointageEntryEntity>,
-    openAdvanceDay: Int?,
+    openDayPanel: DayPanelState?,
     saveStatus: SaveStatus,
     themeMode: ThemeMode,
   ): PointageUiState.Ready {
@@ -450,6 +500,7 @@ class PointageViewModel(
           isToday = day == todayDay,
           code = AttendanceCode.fromString(entry?.code),
           advance = entry?.advance?.takeIf { it > 0 },
+          note = entry?.note?.trim()?.takeIf { it.isNotEmpty() },
         )
       }
 
@@ -459,7 +510,7 @@ class PointageViewModel(
       employees = employees,
       totalsByEmployee = totalsMap,
       dayRecords = dayRecords,
-      openAdvanceDay = openAdvanceDay,
+      openDayPanel = openDayPanel,
       saveStatus = saveStatus,
       themeMode = themeMode,
     )

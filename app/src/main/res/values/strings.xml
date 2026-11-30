@@ -56,4 +56,5 @@
     <string name="employee_updated_msg">Employé mis à jour.</string>
     <string name="employee_deleted_msg">Employé supprimé.</string>
     <string name="employee_min_one_msg">Impossible de supprimer le dernier employé.</string>
+    <string name="note_placeholder">Ajouter une note pour ce jour…</string>
 </resources>
